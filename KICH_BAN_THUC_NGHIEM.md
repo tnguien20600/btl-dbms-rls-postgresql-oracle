@@ -1,7 +1,7 @@
 # Kịch bản thực nghiệm Phần II: RLS và chi phí truy vấn trên PostgreSQL 18, đối chứng Oracle 26ai Free
 
-Bản này để **đọc trước**, chưa đưa vào báo cáo. Bản đã sửa theo nhận xét của giảng viên:
 
+Kịch bản dựa trên góp ý của giảng viên trong buổi làm việc ngày 23/11/2026
 | Nhận xét | Đã sửa trong kịch bản |
 | --- | --- |
 | 1. Chốt RLS + chi phí truy vấn là trục chính; Oracle chỉ 1–2 kịch bản đối chứng | RQ1 (RLS) và RQ3 (chi phí) là trục chính; RQ2 (số điện thoại, quyền cột) giữ ở mức phụ, 5 ca. C0 → C1 chỉ bật/tắt RLS, quyền cột giữ nguyên ở mọi cấu hình. Oracle còn 2 kịch bản, chỉ ở quy mô 1M |
