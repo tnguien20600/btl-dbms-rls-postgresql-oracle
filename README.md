@@ -1,13 +1,14 @@
 # Bảo mật mức dòng, mức cột và tối ưu truy vấn trên PostgreSQL 18, đối chứng Oracle Database
 
-Mã nguồn và kết quả thực nghiệm của bài tập lớn môn Hệ quản trị CSDL: *Triển khai và đánh giá cơ chế bảo mật mức dòng, mức cột và tối ưu hóa truy vấn trên PostgreSQL 18, đối chứng với Oracle Database*.
+Source code và kết quả demo của bài tập lớn cuối kỳ môn Hệ quản trị CSDL: 
+*Triển khai và đánh giá cơ chế bảo mật mức dòng, mức cột và tối ưu hóa truy vấn trên PostgreSQL 18, đối chứng Oracle Database*.
 
 Bối cảnh là một hệ ví điện tử gồm chi nhánh, khách hàng, ví, giao dịch, nhân viên và ca trực. Mọi ca thử và phép đo đều chạy trong **phiên đăng nhập thật** của các tài khoản thử. Các tài khoản này không phải superuser và không sở hữu bảng: `u_owner_a`, `u_owner_b` (chủ ví), `sp_01`, `sp_02` (hỗ trợ), `kyc_01` (KYC).
 
-## Câu hỏi nghiên cứu
+## CÁC CÂU HỎI NGHIÊN CỨU 
 
-- **RQ1 – Row-Level Security.** Chủ ví chỉ thấy dữ liệu của mình. Nhân viên chỉ thấy khách hàng thuộc chi nhánh mình đang có ca, và chỉ trong khung giờ `shift_start <= now() < shift_end`. Phạm vi này lan từ `customers` sang `wallets` và `transactions`, nên vẫn đúng khi JOIN 3 bảng hoặc khi truy vấn trực tiếp `transactions`. `WITH CHECK` chặn UPDATE đưa dòng ra ngoài phạm vi (KYC) và chặn INSERT giao dịch vào ví của người khác. Oracle đối chứng bằng VPD với `update_check => TRUE`.
-- **RQ2 – Quyền theo cột.** Nhân viên hỗ trợ không được đọc cột `phone`, chỉ đọc được cột sinh `phone_last4` (`GENERATED ALWAYS AS (right(phone, 4)) STORED`). Phía Oracle tính `phone_last4` bằng `SUBSTR` trong khung nhìn.
+- **RQ1 – Row-Level Security.** Chủ ví chỉ thấy dữ liệu của mình. Nhân viên chỉ thấy khách hàng thuộc chi nhánh mình đang có ca, trong khung giờ `shift_start <= now() < shift_end`. Phạm vi lan từ `customers` sang `wallets` và `transactions`, nên vẫn đúng khi JOIN 3 bảng hoặc khi truy vấn trực tiếp `transactions`. `WITH CHECK` chặn UPDATE đưa dòng ra ngoài phạm vi (KYC) và chặn INSERT giao dịch vào ví của người khác. Oracle đối chứng bằng VPD với `update_check => TRUE`.
+- **RQ2 – Quyền theo cột.** Nhân viên hỗ trợ không được đọc cột `phone`, chỉ đọc được cột sinh `phone_last4` (`GENERATED ALWAYS AS (right(phone, 4)) STORED`). Oracle tính `phone_last4` bằng `SUBSTR` trong khung nhìn.
 - **RQ3 – Chi phí truy vấn.** Đo p95 của truy vấn "20 giao dịch mới nhất của một ví" (JOIN `transactions`–`wallets`–`customers`) do `sp_01` chạy, ở ba cấu hình:
   - **C0**: tắt RLS/VPD;
   - **C1**: bật RLS/VPD;
@@ -19,7 +20,7 @@ Bối cảnh là một hệ ví điện tử gồm chi nhánh, khách hàng, ví
 
 | Thành phần | Phiên bản |
 | --- | --- |
-| Máy | Windows 11 Home, Intel Core i7-12700H, RAM 39,7 GB |
+| Máy | Windows 11 Pro, Intel Core i7-12700H, RAM 39,7 GB |
 | PostgreSQL | 18.6 (bộ cài EDB), tham số mặc định |
 | Oracle | Oracle AI Database 26ai Free 23.26.4, PDB `FREEPDB1` |
 | Python | 3.11 + `psycopg[binary]` 3, `oracledb`, `matplotlib` |
@@ -51,12 +52,12 @@ oracle/python/
   tests_oracle.py               kịch bản đối chứng 1: 7 ca (đọc phạm vi + UPDATE ra ngoài phạm vi)
   ora_plans.py                  DBMS_XPLAN.DISPLAY_CURSOR('ALLSTATS LAST') cho phiên sp_01
   bench_rq3_oracle.py           kịch bản đối chứng 2: p95 theo đúng quy trình của bench_rq3.py
-out/                            kết quả thực nghiệm (xem bảng tra bên dưới)
+out/                            kết quả thực nghiệm (xem bảng bên dưới)
   hinh/                         ảnh chụp màn hình và ảnh dựng từ tệp kế hoạch
   logs/                         đầu ra của từng bước (step2_* … step13_*)
   taskmgr_rerun*/               lần chạy lại chỉ để chụp Task Manager (không phải số liệu chính thức)
   TOM_TAT_KET_QUA.md            tóm tắt toàn bộ số liệu; NHAT_KY_SUA_LOI.md: các lỗi đã gặp và cách sửa
-KICH_BAN_THUC_NGHIEM.md         kịch bản chi tiết từng bước, danh sách 27 ca thử, sự cố thường gặp
+KICH_BAN_THUC_NGHIEM.md         kịch bản chi tiết các bước, danh sách 27 ca thử, sự cố thường gặp
 ```
 
 `out/export_*.csv` (khoảng 79 MB) không được đưa vào repo. Có thể sinh lại bằng `sql/06_export_csv.sql`.
@@ -65,9 +66,9 @@ KICH_BAN_THUC_NGHIEM.md         kịch bản chi tiết từng bước, danh sá
 
 Cài thư viện: `py -m pip install "psycopg[binary]" matplotlib oracledb`. Các lệnh dưới đây giả định mã nguồn nằm ở `C:/btl` và kết quả ghi vào `C:/btl/out`.
 
-> **Mật khẩu.** Mật khẩu quản trị (`postgres`, `SYSTEM`) luôn truyền bằng tham số `--admin-password` / `--system-password`, không lưu trong mã. Các tài khoản thử dùng **mật khẩu mặc định ghi sẵn trong script**: `Btl@2026` cho PostgreSQL, `Btl2026` cho Oracle. Hai mật khẩu này chỉ dành cho máy thử cục bộ, không dùng ở môi trường thật.
+> **Mật khẩu.** Mật khẩu người quản trị (`postgres`, `SYSTEM`) truyền bằng tham số `--admin-password` / `--system-password`, không lưu trong mã. Các tài khoản thử dùng **mật khẩu mặc định trong script**: `Btl@2026` cho PostgreSQL, `Btl2026` cho Oracle.
 
-**PostgreSQL**: chạy trong psql bằng `postgres`. Thực hiện bước 2–3 cho cả hai CSDL: `wallet_100k` với `n_tx 100000`, `wallet_1m` với `n_tx 1000000`.
+**PostgreSQL**: chạy trong psql bằng `postgres`. Thực hiện bước 2-3 cho cả hai CSDL: `wallet_100k` với `n_tx 100000`, `wallet_1m` với `n_tx 1000000`.
 
 ```
 \i 'C:/btl/sql/00_roles_and_databases.sql'
@@ -78,7 +79,7 @@ Cài thư viện: `py -m pip install "psycopg[binary]" matplotlib oracledb`. Cá
 \i 'C:/btl/sql/03_security_policies.sql'
 ```
 
-Sau đó chạy trong Command Prompt, lặp lại với `--db wallet_100k`. Nên tắt dịch vụ Oracle trước khi chạy `plans_pg.py` và `bench_rq3.py`.
+Sau đó chạy trong Command Prompt, lặp lại với `--db wallet_100k`. 
 
 ```
 cd C:\btl\python
@@ -88,7 +89,7 @@ py bench_rq3.py --db wallet_1m --admin-password <mk> --sql-dir C:/btl/sql --out 
 py make_chart_5_1.py --out C:/btl/out
 ```
 
-**Oracle (quy mô 1M).** Tắt dịch vụ PostgreSQL trước khi chạy `ora_plans.py` và `bench_rq3_oracle.py`.
+**Oracle (quy mô 1.000.000 giao dịch).** 
 
 ```
 sqlplus / as sysdba    ->  ALTER SESSION SET CONTAINER = FREEPDB1;  @C:/btl/oracle/sql/00_ora_users.sql
@@ -135,4 +136,5 @@ Số liệu lấy từ `out/TOM_TAT_KET_QUA.md`.
   | PostgreSQL | 7.9788 | 21.7520 | 0.4552 | +172.6% | −97.9% |
   | Oracle | 28.9247 | 34.4651 | 0.3120 | +19.2% | −99.1% |
 
-  Ở C1, cả hai hệ đều đọc khoảng 10000 giao dịch của ví rồi mới sắp xếp. Phía PostgreSQL, chính sách RLS được kiểm tra cho từng dòng (`SubPlan loops=10000`). Ở C2, chỉ mục ghép cho phép đọc thẳng 20 dòng mới nhất, không còn bước `Sort`. Chỉ nên so **xu hướng % trong từng hệ**, không so mili giây giữa hai hệ, vì bản Oracle Free bị giới hạn tài nguyên.
+  Ở C1, cả hai hệ đều đọc khoảng 10.000 giao dịch của ví rồi mới sắp xếp. Phía PostgreSQL, chính sách RLS được kiểm tra cho từng dòng (`SubPlan loops=10000`).
+  Ở C2, chỉ mục ghép cho phép đọc thẳng 20 dòng mới nhất, không còn bước `Sort`. Chỉ nên so **xu hướng % trong từng hệ**, không so mili giây giữa hai hệ, vì bản Oracle Free bị giới hạn tài nguyên.
